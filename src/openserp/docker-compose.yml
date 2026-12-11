@@ -1,0 +1,167 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # OpenSERP image
+    # karust/openserp on Docker
+    # Hub (the upstream
+    # author's own image),
+    # version-pinned to the
+    # 0.8.22 tag for amd64 and
+    # arm64 (verified from the
+    # Docker Hub API), not
+    # latest. The image is
+    # bundled unmodified.
+    # OpenSERP is MIT licensed
+    # (upstream LICENSE bundled
+    # verbatim as
+    # upstream-LICENSE.txt), and
+    # the OpenSERP name is a
+    # trademark of its owner
+    # (see the .lang, disclosed
+    # in all 26 languages). It
+    # is a self-hosted web
+    # search API in one
+    # container: Google, Bing,
+    # Yandex, Baidu, DuckDuckGo
+    # and Ecosia results are
+    # rendered in the bundled
+    # headless Chromium and
+    # returned as structured
+    # JSON, and result pages
+    # can be read as Markdown.
+    # No external database and
+    # no search API key.
+    image: karust/openserp:0.8.22
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The app data folder's
+    # data/ subfolder is
+    # mounted at
+    # /usr/src/app/data and is
+    # the container user's home
+    # folder (browser profile
+    # and cache data). The
+    # bundled config.yaml stays
+    # in the image; file
+    # logging is disabled
+    # (OPENSERP_APP_SAVE_LOG=
+    # false) so logs go to the
+    # container log only.
+    # Privacy: your search
+    # queries are sent to the
+    # search engines you query
+    # (see below), and browser
+    # profile/cache data stays
+    # in the app data folder;
+    # anyone who can read that
+    # folder can read it, so
+    # protect and back it up.
+    # Deleting the app data
+    # folder deletes it
+    # (disclosed in all 26
+    # languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/usr/src/app/data
+    # The API is at
+    # http://<NAS>:18578/ (7000
+    # inside the container),
+    # with interactive Swagger
+    # docs at /docs and search
+    # endpoints such as
+    # /google/search?text=...
+    # There is no sign-in,
+    # password or API key at
+    # all: anyone who can reach
+    # the port can run searches
+    # and ask the NAS to fetch
+    # arbitrary URLs through
+    # the extract endpoints.
+    # The HTTP is unencrypted,
+    # so use it only on a
+    # trusted LAN and never
+    # expose it to the internet
+    # (see the .lang, disclosed
+    # in all 26 languages).
+    ports:
+      - "18578:7000"
+    # No secret is written in
+    # this file. Third-party API
+    # disclosure: every search
+    # sends your query text
+    # (and language/region
+    # hints you pass) from your
+    # NAS's public IP address
+    # to the search engine you
+    # choose - Google, Bing,
+    # Yandex, Baidu, DuckDuckGo
+    # or Ecosia - and the
+    # extract endpoints fetch
+    # the URLs you give them
+    # directly from the NAS;
+    # engines may answer with
+    # CAPTCHAs or blocks
+    # depending on your IP. The
+    # /docs page loads the
+    # Swagger UI assets from
+    # the unpkg.com CDN in your
+    # browser. No telemetry is
+    # sent to the OpenSERP
+    # project (disclosed in the
+    # .lang in all 26
+    # languages).
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - HOME=/usr/src/app/data
+      - OPENSERP_APP_SAVE_LOG=false
+      - OPENSERP_SERVER_HOST=0.0.0.0
+      - OPENSERP_SERVER_PORT=7000
+    # The image runs as the
+    # chrome user (1001), which
+    # cannot write a freshly
+    # created, root-owned app
+    # data folder, so this
+    # entrypoint wrapper hands
+    # the data folder to user
+    # 1001 and drops to that
+    # user with setpriv before
+    # exec'ing the image's own
+    # entrypoint (tini +
+    # openserp serve).
+    entrypoint: ["sh", "-c", "mkdir -p /usr/src/app/data; chown -R 1001:1001 /usr/src/app/data; exec setpriv --reuid=1001 --regid=1001 --clear-groups /usr/bin/tini -s -- openserp serve -a 0.0.0.0 -p 7000"]
+    user: "0:0"
+    # user: "0:0" is DELIBERATE
+    # for the entrypoint wrapper
+    # only: it must hand the
+    # data folder in the app
+    # data folder to the
+    # image's chrome user
+    # (1001), then drops
+    # privileges with setpriv
+    # to that unprivileged user
+    # for OpenSERP and its
+    # headless Chromium. This
+    # root exemption is
+    # disclosed in the .lang in
+    # all 26 languages.
+    # Healthcheck: the upstream
+    # /health endpoint must
+    # answer on loopback (the
+    # same probe the image's
+    # own HEALTHCHECK uses;
+    # wget ships in the image,
+    # verified live). Proxy
+    # variables are unset first
+    # so the probe always goes
+    # directly to loopback.
+    healthcheck:
+      test: ["CMD-SHELL", "unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; wget --quiet --tries=1 --spider --timeout=5 http://127.0.0.1:7000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+x-app-meta:
+  web:
+    port: 18578
+    protocol: http
