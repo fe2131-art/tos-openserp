@@ -116,34 +116,23 @@ services:
       - OPENSERP_APP_SAVE_LOG=false
       - OPENSERP_SERVER_HOST=0.0.0.0
       - OPENSERP_SERVER_PORT=7000
-    # The image runs as the
-    # chrome user (1001), which
-    # cannot write a freshly
-    # created, root-owned app
-    # data folder, so this
-    # entrypoint wrapper hands
-    # the data folder to user
-    # 1001 and drops to that
-    # user with setpriv before
-    # exec'ing the image's own
-    # entrypoint (tini +
-    # openserp serve).
-    entrypoint: ["sh", "-c", "mkdir -p /usr/src/app/data; chown -R 1001:1001 /usr/src/app/data; exec setpriv --reuid=1001 --regid=1001 --clear-groups /usr/bin/tini -s -- openserp serve -a 0.0.0.0 -p 7000"]
-    user: "0:0"
-    # user: "0:0" is DELIBERATE
-    # for the entrypoint wrapper
-    # only: it must hand the
-    # data folder in the app
-    # data folder to the
+    # The server runs as the
     # image's chrome user
-    # (1001), then drops
-    # privileges with setpriv
-    # to that unprivileged user
-    # for OpenSERP and its
-    # headless Chromium. This
-    # root exemption is
-    # disclosed in the .lang in
-    # all 26 languages.
+    # (1001): the installer
+    # gives the app data folder
+    # to that user, so the
+    # wrapper only creates the
+    # folder and exec's the
+    # image's own entrypoint
+    # (tini + openserp serve)
+    # directly as user 1001,
+    # never as root (V1
+    # rectification).
+    entrypoint: ["sh", "-c", "mkdir -p /usr/src/app/data; exec /usr/bin/tini -s -- openserp serve -a 0.0.0.0 -p 7000"]
+    # Non-root: the app runs as
+    # user 1001:1001 (the
+    # image's chrome user).
+    user: "1001:1001"
     # Healthcheck: the upstream
     # /health endpoint must
     # answer on loopback (the
